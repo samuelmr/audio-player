@@ -60,6 +60,7 @@ export default {
 
   search: 'Haku',
   searchPlaceholder: 'Hae artisteja, albumeita, kappaleita…',
+  clearSearch: 'Tyhjennä haku',
   noResults: 'Ei osumia',
 
   saveOffline: 'Tallenna offline-käyttöön',

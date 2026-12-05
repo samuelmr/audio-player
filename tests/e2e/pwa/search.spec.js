@@ -49,6 +49,19 @@ test('needs two letters, says when nothing matches, and Escape clears it', async
   await expect(results(page)).toHaveCount(0)
 })
 
+test('clears with its button, shown only when something is typed', async ({page}) => {
+  const clear = page.locator('#skipNav .search button.clear')
+  await expect(clear).toBeHidden()
+  await search(page).fill('zzz')
+  await expect(results(page)).toHaveText(['No matches'])
+  await search(page).blur()
+  await clear.click()
+  await expect(search(page)).toHaveValue('')
+  await expect(search(page)).toBeFocused()
+  await expect(results(page)).toHaveCount(0)
+  await expect(clear).toBeHidden()
+})
+
 test('adds a track from the results', async ({page}) => {
   await search(page).fill('freddie')
   await result(page, 'Freddie Freeloader').locator('a.add').click()

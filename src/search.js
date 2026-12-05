@@ -1,14 +1,14 @@
 import { ListObjectsV2Command } from "@aws-sdk/client-s3"
 import { folderDelimiter, MAX_SEARCH_RESULTS, MAX_FOLDER_RESULTS, MIN_SEARCH_LENGTH, SEARCH_DEBOUNCE } from './constants.js'
 import { locale } from './locale.js'
-import { addSVG } from './icons.js'
+import { addSVG, removeSVG } from './icons.js'
 import { getAllMeta } from './db.js'
 import { s3, bucketName, objectUrl, getS3Meta } from './s3.js'
 import { playlistList } from './browser.js'
 import { reportError } from './errors.js'
 import { collection, createAudioTrack, createSourceItem, setSourceLink } from './player.js'
 
-let searchInput, searchResults, searchTimeout, searchKeys, searchKeysPromise
+let searchInput, searchClear, searchResults, searchTimeout, searchKeys, searchKeysPromise
 // when each listed key was last modified, for the metadata cache
 const searchModified = new Map()
 let searchRun = 0
@@ -22,20 +22,45 @@ export function initSearch(skipNav) {
   searchInput.placeholder = locale.searchPlaceholder
   searchInput.autocomplete = 'off'
   searchInput.oninput = () => {
+    showClear()
     clearTimeout(searchTimeout)
     searchTimeout = setTimeout(runSearch, SEARCH_DEBOUNCE)
   }
   searchInput.onkeydown = (e) => {
-    if (e.key == 'Escape') {
-      searchInput.value = ''
-      runSearch()
-    }
+    if (e.key == 'Escape') clearSearch()
   }
+  // the browser's own clear button shows on iOS only while typing
+  searchClear = document.createElement('button')
+  searchClear.type = 'button'
+  searchClear.className = 'clear'
+  searchClear.title = locale.clearSearch
+  searchClear.setAttribute('aria-label', locale.clearSearch)
+  searchClear.innerHTML = removeSVG
+  searchClear.hidden = true
+  searchClear.onclick = () => {
+    clearSearch()
+    searchInput.focus()
+  }
+  const field = document.createElement('div')
+  field.className = 'field'
+  field.appendChild(searchInput)
+  field.appendChild(searchClear)
   searchResults = document.createElement('ul')
   searchResults.className = 'search-results'
-  searchBox.appendChild(searchInput)
+  searchBox.appendChild(field)
   searchBox.appendChild(searchResults)
   skipNav.appendChild(searchBox)
+}
+
+function showClear() {
+  searchClear.hidden = !searchInput.value
+}
+
+function clearSearch() {
+  clearTimeout(searchTimeout)
+  searchInput.value = ''
+  showClear()
+  runSearch()
 }
 
 // the bucket may have changed

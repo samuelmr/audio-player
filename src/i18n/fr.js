@@ -60,6 +60,7 @@ export default {
 
   search: 'Rechercher',
   searchPlaceholder: 'Rechercher des artistes, albums, titres…',
+  clearSearch: 'Effacer la recherche',
   noResults: 'Aucun résultat',
 
   saveOffline: 'Enregistrer hors ligne',

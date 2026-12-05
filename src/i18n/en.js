@@ -63,6 +63,7 @@ export default {
 
   search: 'Search',
   searchPlaceholder: 'Search artists, albums, tracks…',
+  clearSearch: 'Clear search',
   noResults: 'No matches',
 
   saveOffline: 'Save offline',

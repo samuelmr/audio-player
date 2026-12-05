@@ -60,6 +60,7 @@ export default {
 
   search: 'Sök',
   searchPlaceholder: 'Sök artister, album, spår…',
+  clearSearch: 'Rensa sökningen',
   noResults: 'Inga träffar',
 
   saveOffline: 'Spara offline',
