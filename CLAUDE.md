@@ -17,6 +17,12 @@ README doesn't say, or what is easy to miss.
   the branch or merge it into `main` locally. A pushed branch is published at
   `https://audioplayer.ctrldash.app/<branch>/` (slashes become dashes), which
   is how the user tries changes on their phone.
+- To merge, rebase the branch on `main` first (other chats commit to it
+  meanwhile), run `npm run check` again, then merge with `--ff-only`. Remove
+  the worktree and delete the branch only after checking that the merge
+  succeeded (`git merge-base --is-ancestor <branch> main`), as a step of its
+  own. Never pipe a git command whose result decides the next step: the pipe
+  hides its exit code, and `&&` goes on after a failed merge.
 - Run `npm run check` before committing. In a worktree, give it ports of its
   own so it can't clash with another copy: `TEST_PORT=<n> npm run check`
   (uses `n` and `n+1`; the default is 4173).
