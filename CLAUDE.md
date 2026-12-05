@@ -26,6 +26,16 @@ README doesn't say, or what is easy to miss.
   succeeded (`git merge-base --is-ancestor <branch> main`), as a step of its
   own. Never pipe a git command whose result decides the next step: the pipe
   hides its exit code, and `&&` goes on after a failed merge.
+- Pushing `main` updates the web app (GitHub Actions), but not the TV apps.
+  Before pushing `main`, look at what `git diff origin/main main` changes. The
+  TV builds are affected by changes to `src/` (except `src/platform/pwa.js`),
+  `tv/`, `webpack.config.js` and the dependencies in `package-lock.json`;
+  Samsung TV also by `tizen/`, Google TV also by `android/`. Changes to
+  `pwa/`, `src/platform/pwa.js`, tests, docs and `scripts/` are not. When a
+  shared module may be used only by the PWA, build `npm run build:tizen` and
+  `npm run build:androidtv` at both commits and compare `dist/tizen` and
+  `dist/androidtv`. If either TV build is affected, say which and why, and
+  ask whether to build and install it on the TVs (see *Trying on a real TV*).
 - Run `npm run check` before committing. In a worktree, give it ports of its
   own so it can't clash with another copy: `TEST_PORT=<n> npm run check`
   (uses `n` and `n+1`; the default is 4173).
