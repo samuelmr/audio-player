@@ -96,9 +96,16 @@ const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 
 // the key codes of the remote, as the app gets them
 const CODES = {Back: 10009, Enter: 13, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40}
+// A key down that types a character, as Enter does, is sent with it: a button
+// is pressed by the character, which a raw key down doesn't type.
+const TEXT = {13: '\r'}
 const keyEvent = (type, key, autoRepeat = false) => {
   const code = CODES[key] ?? Number(key)
-  return send('Input.dispatchKeyEvent', {type, key, code: key, windowsVirtualKeyCode: code, nativeVirtualKeyCode: code, autoRepeat})
+  const text = type == 'rawKeyDown' ? TEXT[code] : undefined
+  return send('Input.dispatchKeyEvent', {
+    type: text ? 'keyDown' : type, key, code: key, windowsVirtualKeyCode: code, nativeVirtualKeyCode: code, autoRepeat,
+    ...(text && {text, unmodifiedText: text}),
+  })
 }
 
 const evaluate = async (expression) => {
