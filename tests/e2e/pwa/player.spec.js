@@ -185,6 +185,84 @@ test('plays the next track from the bucket when downloading it fails', async ({p
   await expect(page.locator('.toast')).toBeHidden()
 })
 
+test.describe('a track chosen in the queue, not got ready in advance', () => {
+  const elements = (page) => page.evaluate(() => [...document.querySelectorAll('audio-player audio')].map(el => ({
+    current: el.classList.contains('current'), src: el.getAttribute('src'), paused: el.paused,
+  })))
+
+  // the chosen track loads slowly, and was not downloaded while the first one played
+  test.beforeEach(async ({page}) => {
+    await page.route(/Freddie/, async (route) => {
+      if (isDownload(route.request())) return route.abort()
+      if (route.request().resourceType() == 'media') await new Promise(resolve => setTimeout(resolve, 1500))
+      await route.continue()
+    })
+  })
+
+  test('loads in the other element while the playing track plays on, and takes over when it can play', async ({page}) => {
+    await addFolder(page, 'Miles Davis')
+    await expectPlaying(page, 'So What')
+    const before = await audioState(page)
+    await queue(page).nth(1).click()
+    await expect(play(page)).toHaveClass(/stalled/)
+    // the previous track still plays
+    await expect.poll(async () => {
+      const state = await audioState(page)
+      return state.src == before.src && !state.paused && state.currentTime > before.currentTime + 0.5
+    }).toBe(true)
+    await expect.poll(async () => (await audioState(page)).src).toMatch(/Freddie/)
+    await expectPlaying(page, 'Freddie Freeloader')
+    await expect(play(page)).not.toHaveClass(/stalled/)
+    // the other element let go of the previous track, and may be getting the next one ready
+    expect((await elements(page)).find(el => !el.current).src).not.toBe(before.src)
+  })
+
+  test('waits paused when the playing track was paused while it loaded', async ({page}) => {
+    await addFolder(page, 'Miles Davis')
+    await expectPlaying(page, 'So What')
+    await queue(page).nth(1).click()
+    await play(page).click()
+    await expect.poll(async () => (await audioState(page)).src).toMatch(/Freddie/)
+    expect(await isPaused(page)).toBe(true)
+    expect((await elements(page)).every(el => el.paused)).toBe(true)
+    await play(page).click()
+    await expectPlaying(page, 'Freddie Freeloader')
+  })
+
+  test('plays in the same element when the other one may not start', async ({page}) => {
+    await page.addInitScript(() => {
+      const play = HTMLMediaElement.prototype.play
+      HTMLMediaElement.prototype.play = function() {
+        if (this.dataset.name == 'B' && /Freddie/.test(this.src)) {
+          return Promise.reject(new DOMException('not allowed', 'NotAllowedError'))
+        }
+        return play.call(this)
+      }
+    })
+    await page.reload()
+    await addFolder(page, 'Miles Davis')
+    await expectPlaying(page, 'So What')
+    await queue(page).nth(1).click()
+    await expect.poll(async () => (await audioState(page)).src).toMatch(/Freddie/)
+    await expectPlaying(page, 'Freddie Freeloader')
+    expect((await elements(page)).find(el => el.current)).toMatchObject({src: expect.stringMatching(/Freddie/)})
+    expect((await elements(page)).find(el => !el.current).src ?? '').not.toMatch(/Freddie/)
+  })
+
+  test('tells when it cannot be played, and moves on', async ({page}) => {
+    await page.unrouteAll()
+    await page.route(/Freddie/, (route) => {
+      if (route.request().resourceType() == 'media' || isDownload(route.request())) return route.fulfill({status: 404})
+      return route.continue()
+    })
+    await addFolder(page, 'Miles Davis')
+    await expectPlaying(page, 'So What')
+    await queue(page).nth(1).click()
+    await expect(page.locator('.toast')).toHaveText('Could not play Freddie Freeloader')
+    await expectPlaying(page, 'So What')
+  })
+})
+
 test('tells Safari that it plays music', async ({page}) => {
   await page.addInitScript(() => { navigator.audioSession = {type: 'auto'} })
   await page.reload()

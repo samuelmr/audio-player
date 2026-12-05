@@ -23,10 +23,15 @@ let failedInRow = 0
 // A TV plays one media element at a time: loading a track into the other
 // element stops the one that plays. There the next track is downloaded the
 // same way, but played in the same element when the current one ends.
+//
+// A track chosen while another plays, if it wasn't got ready in advance, is
+// loaded into the other element too, and the playing track plays on until the
+// chosen one can play.
 let oneElement = false
 let standby // the audio element that isn't playing
 let prepared // {track, href, controller, url, owned, ready}
 let playingUrl // object URL of the prepared track that plays now
+let switching // {el, volume, previousUrl}: the chosen track loading in the other element
 
 // The other modules listen to the events of the current element, whichever it is
 export function onAudio(type, handler) {
@@ -264,7 +269,8 @@ export function initPlayer(player, {oneAudioElement = false} = {}) {
       play.classList.add('stalled')
       cursor.disabled = false
     })
-    el.onended = current(() => playNext())
+    // the chosen track takes over when it can play
+    el.onended = current(() => { if (!switching) playNext() })
     // a track that won't play is skipped, unless none of them play
     el.onerror = current(() => {
       // not the empty source of an emptied queue
@@ -274,6 +280,9 @@ export function initPlayer(player, {oneAudioElement = false} = {}) {
         playNext()
       }
     })
+    el.addEventListener('canplay', () => finishSwitch(el))
+    // the chosen track won't play: it is played the usual way, which tells and skips
+    el.addEventListener('error', () => { if (switching?.el === el) abandonSwitch() })
     el.addEventListener('canplay', () => standbyLoaded(el, 'canplay'))
     el.addEventListener('canplaythrough', () => standbyLoaded(el, 'canplaythrough'))
     el.addEventListener("timeupdate", current(updateTime))
@@ -401,6 +410,7 @@ function removeTracks(e) {
   const tracks = cli.closest('audio-player').querySelectorAll(`audio-track[data-source="${source}"]`)
   for (const track of tracks) {
     if (track.classList.contains('playing')) {
+      cancelSwitch()
       if (!audio.paused) {
         play.click()
       }
@@ -461,6 +471,7 @@ const playTrack = async (track) => {
     playerList.querySelector('.playing')?.classList.remove('playing')
     track.classList.add('playing')
     track.scrollIntoView({block: "nearest", inline: "nearest"})
+    cancelSwitch()
     const previousUrl = playingUrl
     const staged = takeStandby(track)
     // the track that was loaded at the other element, playing it needs no loading
@@ -492,18 +503,13 @@ const playTrack = async (track) => {
         release(failed)
       })
     }
+    else if (!oneElement && !audio.paused && audio.getAttribute('src')) {
+      startSwitch(track, volume, previousUrl)
+    }
     else {
       // a track downloaded for the single element of a TV
       playingUrl = takeDownloaded(track)
-      audio.src = playingUrl || track.dataset['src']
-      if (previousUrl) URL.revokeObjectURL(previousUrl)
-      audio.volume = volume
-      // call play() synchronously instead of waiting for 'canplay': on iOS a
-      // backgrounded PWA is suspended as soon as audio stops, so an async gap
-      // between tracks would stop playback at the end of the first track
-      audio.play().catch(err => {
-        console.warn('Playback failed:', err)
-      })
+      playHere(playingUrl || track.dataset['src'], volume, previousUrl)
     }
     if (track.dataset.albumArt) {
       const image = new Image()
@@ -547,6 +553,90 @@ const playTrack = async (track) => {
     }
   }
  }
+
+// call play() synchronously instead of waiting for 'canplay': on iOS a
+// backgrounded PWA is suspended as soon as audio stops, so an async gap
+// between tracks would stop playback at the end of the first track
+function playHere(url, volume, previousUrl) {
+  audio.src = url
+  if (previousUrl) URL.revokeObjectURL(previousUrl)
+  audio.volume = volume
+  audio.play().catch(err => {
+    console.warn('Playback failed:', err)
+  })
+}
+
+function releaseElement(el) {
+  el.pause()
+  el.removeAttribute('src')
+  el.load()
+}
+
+// The chosen track loads in the other element while the current one plays on.
+// It is played silently from the tap, which lets iOS start it, and loads it
+// more than its metadata.
+function startSwitch(track, volume, previousUrl) {
+  discardPrepared()
+  const el = standby
+  switching = {el, volume, previousUrl}
+  play.classList.add('stalled')
+  el.muted = true
+  el.src = track.dataset.src
+  el.play().catch(err => {
+    if (switching?.el !== el) return
+    // the element may not be allowed to start on its own
+    console.warn('Playback failed:', err)
+    abandonSwitch()
+  })
+}
+
+// the chosen track is played in the current element after all
+function abandonSwitch() {
+  const {el, volume, previousUrl} = switching
+  const url = el.getAttribute('src')
+  switching = undefined
+  releaseElement(el)
+  playingUrl = undefined
+  playHere(url, volume, previousUrl)
+}
+
+// another track was chosen, or the chosen one removed
+function cancelSwitch() {
+  if (!switching) return
+  const {el} = switching
+  switching = undefined
+  releaseElement(el)
+  play.classList.remove('stalled')
+}
+
+// the chosen track can play: it becomes the current one, and the previous stops
+function finishSwitch(el) {
+  if (switching?.el !== el) return
+  if (el.paused) return abandonSwitch()
+  const {volume, previousUrl} = switching
+  switching = undefined
+  const old = audio
+  // paused while the chosen track loaded, it waits paused
+  const playing = !old.paused
+  switchTo(el)
+  playingUrl = undefined
+  audio.volume = volume
+  if (audio.currentTime > 0) audio.currentTime = 0
+  releaseElement(old)
+  if (previousUrl) URL.revokeObjectURL(previousUrl)
+  play.classList.remove('stalled')
+  if (playing) {
+    // 'playing' may have come while the element wasn't the current one
+    failedInRow = 0
+    play.innerHTML = pauseSVG
+    cursor.disabled = true
+    setPlaybackState('playing')
+    prepareNext()
+  }
+  else {
+    audio.pause()
+  }
+}
 
 function getHue(r, g, b) {
   r /= 255, g /= 255, b /= 255
@@ -642,6 +732,8 @@ function stageStandby(preparing, url, owned) {
 }
 
 export function prepareNext() {
+  // the other element is loading the chosen track
+  if (switching) return
   const track = nextPlayable()
   // a track alone in the queue is loading now
   const href = track && !track.classList.contains('playing') && track.dataset.src
