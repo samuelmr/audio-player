@@ -9,6 +9,9 @@ README doesn't say, or what is easy to miss.
 
 ## Workflow
 
+- When starting a task, run `git fetch` and compare `main` with
+  `origin/main`. If `origin` is ahead, ask whether to pull before branching
+  from `main`. If the local `main` is ahead, or the two have diverged, say so.
 - Before changing files, create a branch for the task and a git worktree for
   it (e.g. `../audio-player-<branch>`), unless already on a task branch.
   Several chats may work on this repo at the same time, and they would
