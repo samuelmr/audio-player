@@ -638,7 +638,38 @@ audio-browser nav#skipNav input[type=search] {
     color: var(--text);
     font-family: inherit;
     font-size: 1em;
-    padding: 0.4em 1.1em;
+    padding: 0.4em 2.4em 0.4em 1.1em;
+    width: 100%;
+}
+/* the clear button below takes its place */
+audio-browser nav#skipNav input[type=search]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+}
+audio-browser nav#skipNav .search .field {
+    position: relative;
+}
+audio-browser nav#skipNav .search button.clear {
+    background: none;
+    border: 0;
+    border-radius: 50%;
+    color: var(--text);
+    cursor: pointer;
+    height: 2em;
+    margin-top: -1em;
+    opacity: 0.55;
+    padding: 0.4em;
+    position: absolute;
+    right: 0.3em;
+    top: 50%;
+    width: 2em;
+}
+audio-browser nav#skipNav .search button.clear[hidden] {
+    display: none;
+}
+audio-browser nav#skipNav .search button.clear svg {
+    display: block;
+    fill: currentColor;
+    height: 100%;
     width: 100%;
 }
 audio-browser nav#skipNav input[type=search]::placeholder {
@@ -1443,4 +1474,4 @@ dialog#settings .qr svg, dialog#settings .qr video {
             right: 1em;
             top: 1em;
         }
-    }</style><script type="module" src="audioplayer.99571174f126e2b207b1.js"></script></head><body><audio-player id="ap" name="Player" track="" next="" previous=""></audio-player><audio-browser>Loading...</audio-browser></body></html>
+    }</style><script type="module" src="audioplayer.e7ee62a45145c1355bdb.js"></script></head><body><audio-player id="ap" name="Player" track="" next="" previous=""></audio-player><audio-browser>Loading...</audio-browser></body></html>
